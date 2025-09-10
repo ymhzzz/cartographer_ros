@@ -43,6 +43,9 @@ DEFINE_bool(
 DEFINE_string(
     save_state_filename, "",
     "If non-empty, serialize state and write it to disk before shutting down.");
+DEFINE_string(load_map_filename, "",
+              "If non-empty, filename of a .pgm file to load, containing ");
+DEFINE_int32(pure_localization,0,"Pure localization !");
 
 namespace cartographer_ros {
 namespace {
@@ -62,6 +65,11 @@ void Run() {
             FLAGS_collect_metrics);
   if (!FLAGS_load_state_filename.empty()) {
     node.LoadState(FLAGS_load_state_filename, FLAGS_load_frozen_state);
+  }
+  //load map
+  if(FLAGS_pure_localization == 1)
+  {
+    
   }
 
   if (FLAGS_start_trajectory_with_default_topics) {

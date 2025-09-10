@@ -37,6 +37,8 @@
 #include "nav_msgs/OccupancyGrid.h"
 #include "ros/ros.h"
 
+//for pure localization
+DEFINE_int32(pure_localization,0,"Pure localization !");
 DEFINE_double(resolution, 0.05,
               "Resolution of a grid cell in the published occupancy grid.");
 DEFINE_double(publish_period_sec, 1.0, "OccupancyGrid publishing period.");
@@ -56,7 +58,9 @@ using ::cartographer::mapping::SubmapId;
 
 class Node {
  public:
-  explicit Node(double resolution, double publish_period_sec);
+  // explicit Node(double resolution, double publish_period_sec);
+  explicit Node(int pure_localization, double resolution, double publish_period_sec);
+
   ~Node() {}
 
   Node(const Node&) = delete;
@@ -69,6 +73,8 @@ class Node {
   ::ros::NodeHandle node_handle_;
   const double resolution_;
 
+  const int pure_localization_;
+
   absl::Mutex mutex_;
   ::ros::ServiceClient client_ GUARDED_BY(mutex_);
   ::ros::Subscriber submap_list_subscriber_ GUARDED_BY(mutex_);
@@ -79,8 +85,10 @@ class Node {
   ros::Time last_timestamp_;
 };
 
-Node::Node(const double resolution, const double publish_period_sec)
+// Node::Node(const double resolution, const double publish_period_sec)
+ Node::Node(const int pure_localization, const double resolution, const double publish_period_sec)
     : resolution_(resolution),
+      pure_localization_(pure_localization),
       client_(node_handle_.serviceClient<::cartographer_ros_msgs::SubmapQuery>(
           kSubmapQueryServiceName)),
       submap_list_subscriber_(node_handle_.subscribe(
@@ -162,7 +170,13 @@ void Node::HandleSubmapList(
 
 void Node::DrawAndPublish(const ::ros::WallTimerEvent& unused_timer_event) {
   absl::MutexLock locker(&mutex_);
-  if (submap_slices_.empty() || last_frame_id_.empty()) {
+  if (submap_slices_.empty() || last_frame_id_.empty() ) {
+    return;
+  }
+  std::cout<<"pure_localization_: "<<pure_localization_<<std::endl;
+  //for pure localization,重定位不能更改地图
+  if(pure_localization_ == 1) 
+  {
     return;
   }
   auto painted_slices = PaintSubmapSlices(submap_slices_, resolution_);
@@ -185,7 +199,7 @@ int main(int argc, char** argv) {
   ::ros::start();
 
   cartographer_ros::ScopedRosLogSink ros_log_sink;
-  ::cartographer_ros::Node node(FLAGS_resolution, FLAGS_publish_period_sec);
+  ::cartographer_ros::Node node(FLAGS_pure_localization, FLAGS_resolution, FLAGS_publish_period_sec);
 
   ::ros::spin();
   ::ros::shutdown();
